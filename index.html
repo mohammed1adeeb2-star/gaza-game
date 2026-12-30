@@ -1,0 +1,234 @@
+        }
+        state.food += 1;
+        state.stamina = Math.min(100, state.stamina + 6);
+        logEl.textContent = "ولّعت الحطب وجهّزت وجبة سخنة.";
+        if (state.stage === 2 && state.food >= 2) {
+          state.stage = 3;
+          logEl.textContent = "تطورت لمرحلة (مساند)! صار وقت تساعد الجيران.";
+        }
+      } else if (spot.id === "neighbors") {
+        if (state.stage < 3) {
+          logEl.textContent = "سلّمت على الجيران. كمّل تجهيز المي والأكل لفتح مرحلة المساندة.";
+          return;
+        }
+        if (state.water < 1 && state.food < 1) {
+          logEl.textContent = "خذ معك مي أو أكل من الساحة لتساعد الجيران.";
+          return;
+        }
+        if (state.water > 0) state.water -= 1;
+        else state.food -= 1;
+        state.helped += 1;
+        logEl.textContent = "ساندت عائلة من جيران المخيم وشاركتهم اللي عندك.";
+        if (state.stage === 3 && state.helped >= 2) {
+          state.stage = 4;
+          logEl.textContent = "تطورت لمرحلة (مبادر)! روح لنقطة المبادرة وسط الساحة.";
+        }
+      } else if (spot.id === "initiative") {
+        if (state.stage < 4) {
+          logEl.textContent = "نقطة المبادرة بتفتح بعد ما توصل المرحلة الرابعة (مبادر).";
+          return;
+        }
+        logEl.textContent = "أطلقت نقطة توزيع مي ومبادرة خدمة داخل مخيم جمعية الشبان المسيحية!";
+        winOverlay.style.display = "flex";
+      }
+      syncUI();
+    }
+
+    const keys = {};
+    window.addEventListener("keydown", (e) => {
+      const k = e.key.toLowerCase();
+      keys[k] = true;
+      if (k === " " || k === "enter") handleAction();
+    });
+    window.addEventListener("keyup", (e) => {
+      keys[e.key.toLowerCase()] = false;
+    });
+
+    document.querySelectorAll("[data-dir]").forEach((btn) => {
+      const dir = btn.dataset.dir;
+      const set = (val) => {
+        if (dir === "up") keys["arrowup"] = val;
+        if (dir === "down") keys["arrowdown"] = val;
+        if (dir === "left") keys["arrowleft"] = val;
+        if (dir === "right") keys["arrowright"] = val;
+      };
+      btn.addEventListener("pointerdown", () => set(true));
+      btn.addEventListener("pointerup", () => set(false));
+      btn.addEventListener("pointerleave", () => set(false));
+    });
+
+    canvas.addEventListener("pointerdown", (e) => {
+      if (!state.started) return;
+      const rect = canvas.getBoundingClientRect();
+      const x = ((e.clientX - rect.left) / rect.width) * canvas.width;
+      const y = ((e.clientY - rect.top) / rect.height) * canvas.height;
+      state.player.tx = x;
+      state.player.ty = y;
+      if (state.scene === "tent" && Math.hypot(x - tentDoor.x, y - tentDoor.y) < 75) {
+        exitTent();
+      }
+    });
+
+    document.getElementById("wakeBtn").addEventListener("click", () => {
+      state.started = true;
+      startOverlay.style.display = "none";
+      playWaterHorn();
+      logEl.textContent = "صحيت من الفرشة على صوت زمور المي! امشِ لباب الخيمة أو اضغط (اطلع من الخيمة).";
+      syncUI();
+    });
+
+    document.getElementById("hornBtn").addEventListener("click", () => {
+      playWaterHorn();
+      logEl.textContent = "زمور سيارة المي: بيب.. بيب!";
+    });
+
+    actionBtn.addEventListener("click", handleAction);
+
+    document.getElementById("restartBtn").addEventListener("click", () => {
+      state.scene = "tent";
+      state.stage = 1;
+      state.water = 0;
+      state.food = 0;
+      state.helped = 0;
+      state.stamina = 100;
+      state.player.x = 250;
+      state.player.y = 270;
+      state.player.tx = 250;
+      state.player.ty = 270;
+      winOverlay.style.display = "none";
+      playWaterHorn();
+      logEl.textContent = "صباح جديد جوا الخيمة على صوت زمور المي.";
+      syncUI();
+    });
+
+    function drawTentScene() {
+      ctx.fillStyle = "#5f5241";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.strokeStyle = "#8e7b63";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(26, 26, canvas.width - 52, canvas.height - 52);
+      ctx.fillStyle = "#3f5866";
+      ctx.fillRect(140, 225, 165, 92);
+      ctx.fillStyle = "#d9d2c5";
+      ctx.fillRect(150, 236, 46, 70);
+      ctx.fillStyle = "#6d3b3b";
+      ctx.fillRect(202, 233, 94, 76);
+      ctx.fillStyle = "#f2eadc";
+      ctx.font = "13px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText("الفرشة", 222, 338);
+      ctx.fillStyle = "#c9b394";
+      ctx.beginPath();
+      ctx.moveTo(315, 26);
+      ctx.lineTo(465, 26);
+      ctx.lineTo(445, 132);
+      ctx.lineTo(335, 132);
+      ctx.closePath();
+      ctx.fill();
+      ctx.fillStyle = "#221b14";
+      ctx.font = "bold 14px system-ui";
+      ctx.fillText("باب الخيمة — اطلع برّا", 390, 92);
+    }
+
+    function drawCampScene() {
+      ctx.fillStyle = "#b5a082";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+      ctx.fillStyle = "#7a6f64";
+      ctx.fillRect(0, 0, canvas.width, 66);
+      ctx.fillStyle = "#5b534b";
+      ctx.fillRect(22, 18, 92, 62);
+      ctx.fillRect(124, 34, 62, 46);
+      ctx.fillRect(606, 20, 88, 60);
+      ctx.fillRect(700, 32, 60, 48);
+      ctx.fillStyle = "#3a342f";
+      ctx.fillRect(38, 36, 16, 18);
+      ctx.fillRect(72, 40, 14, 16);
+      ctx.fillRect(628, 36, 18, 18);
+      ctx.fillStyle = "#241e18";
+      ctx.fillRect(218, 14, 344, 42);
+      ctx.strokeStyle = "#d9b478";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(218, 14, 344, 42);
+      ctx.fillStyle = "#f7e9cf";
+      ctx.font = "bold 16px system-ui";
+      ctx.textAlign = "center";
+      ctx.fillText("مخيم جمعية الشبان المسيحية", 390, 41);
+      for (const r of rubble) {
+        ctx.save();
+        ctx.translate(r.x + r.w / 2, r.y + r.h / 2);
+        ctx.rotate(r.tilt);
+        ctx.fillStyle = "#6e6459";
+        ctx.fillRect(-r.w / 2, -r.h / 2, r.w, r.h);
+        ctx.strokeStyle = "#463f38";
+        ctx.lineWidth = 1.5;
+        ctx.strokeRect(-r.w / 2, -r.h / 2, r.w, r.h);
+        ctx.restore();
+      }
+      ctx.fillStyle = "#e0d3be";
+      ctx.fillRect(74, 150, 96, 66);
+      ctx.strokeStyle = "#4e4131";
+      ctx.strokeRect(74, 150, 96, 66);
+      ctx.fillStyle = "#1c1712";
+      ctx.font = "12px system-ui";
+      ctx.fillText("خيمتك", 122, 142);
+      for (const s of campSpots) {
+        ctx.fillStyle = s.color;
+        ctx.fillRect(s.x - s.w / 2, s.y - s.h / 2, s.w, s.h);
+        ctx.strokeStyle = "#2a231c";
+        ctx.lineWidth = 2;
+        ctx.strokeRect(s.x - s.w / 2, s.y - s.h / 2, s.w, s.h);
+        ctx.fillStyle = "#fff";
+        ctx.font = "bold 12px system-ui";
+        ctx.fillText(s.label, s.x, s.y + 4);
+      }
+    }
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min(0.05, (now - last) / 1000);
+      last = now;
+      if (state.started) {
+        let mx = 0, my = 0;
+        if (keys["arrowleft"] || keys["a"]) mx -= 1;
+        if (keys["arrowright"] || keys["d"]) mx += 1;
+        if (keys["arrowup"] || keys["w"]) my -= 1;
+        if (keys["arrowdown"] || keys["s"]) my += 1;
+        if (mx !== 0 || my !== 0) {
+          const len = Math.hypot(mx, my);
+          state.player.x += (mx / len) * state.player.speed * dt;
+          state.player.y += (my / len) * state.player.speed * dt;
+          state.player.tx = state.player.x;
+          state.player.ty = state.player.y;
+        } else {
+          const dx = state.player.tx - state.player.x;
+          const dy = state.player.ty - state.player.y;
+          const dist = Math.hypot(dx, dy);
+          if (dist > 3) {
+            state.player.x += (dx / dist) * state.player.speed * dt;
+            state.player.y += (dy / dist) * state.player.speed * dt;
+          }
+        }
+        state.player.x = Math.max(36, Math.min(canvas.width - 36, state.player.x));
+        state.player.y = Math.max(82, Math.min(canvas.height - 28, state.player.y));
+        if (state.scene === "tent" && Math.hypot(state.player.x - tentDoor.x, state.player.y - tentDoor.y) < 52) {
+          exitTent();
+        }
+      }
+      if (state.scene === "tent") drawTentScene();
+      else drawCampScene();
+      ctx.beginPath();
+      ctx.arc(state.player.x, state.player.y, 13, 0, Math.PI * 2);
+      ctx.fillStyle = "#1f1b17";
+      ctx.fill();
+      ctx.strokeStyle = "#f5ead6";
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+      if (state.started && state.scene === "camp") syncUI();
+      requestAnimationFrame(loop);
+    }
+
+    syncUI();
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
